@@ -3,9 +3,20 @@ const express = require("express");
 const cron = require("node-cron");
 const nodemailer = require("nodemailer");
 const axios = require("axios");
+const { rateLimit } = require("express-rate-limit");
+const { body, validationResult } = require("express-validator");
 
 const app = express();
 app.use(express.json());
+
+// Rate limiting
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100, // limit each IP to 100 requests per windowMs
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use(limiter);
 
 // Email setup
 const transporter = nodemailer.createTransport({
@@ -128,6 +139,15 @@ async function checkEmailBreach(email) {
   }
 }
 
+// Validation middleware
+const validateRequest = (req, res, next) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ errors: errors.array() });
+  }
+  next();
+};
+
 // API Routes
 app.get("/", (req, res) => {
   res.json({
@@ -151,26 +171,38 @@ app.get("/status", (req, res) => {
   });
 });
 
-app.post("/monitor", async (req, res) => {
-  const { url } = req.body;
-  if (!url) return res.status(400).json({ error: "URL required" });
-  const result = await monitorWebsite(url);
-  res.json(result);
-});
+app.post(
+  "/monitor",
+  body("url").isURL().withMessage("Valid URL required"),
+  validateRequest,
+  async (req, res) => {
+    const { url } = req.body;
+    const result = await monitorWebsite(url);
+    res.json(result);
+  }
+);
 
-app.post("/breach", async (req, res) => {
-  const { email } = req.body;
-  if (!email) return res.status(400).json({ error: "Email required" });
-  const result = await checkEmailBreach(email);
-  res.json(result);
-});
+app.post(
+  "/breach",
+  body("email").isEmail().withMessage("Valid email required"),
+  validateRequest,
+  async (req, res) => {
+    const { email } = req.body;
+    const result = await checkEmailBreach(email);
+    res.json(result);
+  }
+);
 
-app.post("/analyze", async (req, res) => {
-  const { data } = req.body;
-  if (!data) return res.status(400).json({ error: "Data required" });
-  const analysis = await analyzeWithAI(data);
-  res.json({ analysis });
-});
+app.post(
+  "/analyze",
+  body("data").notEmpty().withMessage("Data required"),
+  validateRequest,
+  async (req, res) => {
+    const { data } = req.body;
+    const analysis = await analyzeWithAI(data);
+    res.json({ analysis });
+  }
+);
 
 // Auto monitoring every hour
 cron.schedule("0 * * * *", async () => {
