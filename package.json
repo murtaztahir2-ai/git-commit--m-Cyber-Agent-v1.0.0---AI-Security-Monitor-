@@ -4,9 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-  "start": "node agent.js",
-  "dev": "node agent.js"
-},
+    "start": "node agent.js",
+    "dev": "node agent.js"
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",
@@ -15,6 +15,8 @@
     "axios": "^1.16.0",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
+    "express-rate-limit": "^8.5.1",
+    "express-validator": "^7.3.2",
     "node-cron": "^4.2.1",
     "nodemailer": "^8.0.7"
   }
